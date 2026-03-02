@@ -1,0 +1,175 @@
+Build a full-stack web application called “Aushadhara” – an emergency medicine support system.
+
+This is a structured hackathon MVP.
+The application must be modular, scalable, and role-based.
+
+⸻
+
+1️⃣ CORE ARCHITECTURE
+
+Implement role-based authentication with 4 roles:
+	•	USER
+	•	PHARMACIST
+	•	DELIVERY
+	•	ADMIN
+
+Create proper database models with relationships:
+	•	User (with role field)
+	•	Pharmacy
+	•	Medicine
+	•	Reservation
+	•	EmergencyRequest
+	•	Order
+	•	Reminder
+
+Use proper status enums instead of plain strings.
+
+⸻
+
+2️⃣ ROLE-BASED ACCESS CONTROL
+
+After login:
+	•	USER → User Dashboard
+	•	PHARMACIST → Pharmacist Dashboard (only if APPROVED)
+	•	DELIVERY → Delivery Dashboard
+	•	ADMIN → Admin Dashboard
+
+Restrict access strictly by role.
+
+⸻
+
+3️⃣ PHARMACIST MODULE
+
+Implement:
+	•	License + GST registration
+	•	account_status = PENDING / APPROVED / REJECTED
+	•	Dashboard accessible only if APPROVED
+
+Features:
+	•	Store open/close toggle
+	•	Inventory CRUD
+	•	is_emergency_item flag
+	•	Stock locking system
+
+30-Minute Reservation System:
+	•	Deduct stock on reserve
+	•	expires_at = reserved_at + 30 min
+	•	Auto restore stock if expired
+
+Emergency Handling:
+	•	Confirm or Decline request
+	•	Lock stock on confirm
+
+Monthly Sales Analytics:
+	•	Total orders this month
+	•	Total revenue
+	•	Top selling medicine
+
+⸻
+
+4️⃣ USER MODULE
+
+Dashboard must include:
+	•	Location-based search
+	•	Camera OCR search
+	•	Reserve medicine (30 min)
+	•	Order with Cash on Delivery
+	•	Order tracking
+
+Permission logic:
+	•	Location required for search & emergency
+	•	Camera only when scanning
+	•	Notification only for reminders
+
+Emergency Mode:
+	•	Floating red button
+	•	Full-screen dark overlay
+	•	Show only is_emergency_item medicines
+	•	Fixed emergency quantity
+	•	Fast checkout (single confirmation)
+
+Reminder System:
+	•	User enters dosage & frequency
+	•	Calculate finish_date:
+total_days = quantity / (dosage × frequency)
+	•	Send refill alert 2–3 days before finish
+
+⸻
+
+5️⃣ DELIVERY MODULE
+
+Features:
+	•	Online/Offline toggle
+	•	Fetch nearby PENDING emergency requests
+	•	Accept request (only one partner can accept)
+	•	Update status:
+ACCEPTED → PICKED_UP → DELIVERED
+
+Navigation:
+
+Use Google Maps direction link:
+https://www.google.com/maps/dir/?api=1&destination=LAT,LNG
+
+Payment:
+	•	Cash on Delivery only
+
+⸻
+
+6️⃣ ADMIN MODULE
+
+Features:
+	•	Approve/Reject pharmacies
+	•	Approve delivery partners
+	•	Monitor emergency requests
+	•	Dashboard summary cards
+
+⸻
+
+7️⃣ CHATBOT MODULE
+
+Implement automatic severity classification:
+	•	MILD
+	•	MODERATE
+	•	SEVERE
+
+MILD → General advice + nearby pharmacy
+MODERATE → Fetch nearest clinics (Maps API)
+SEVERE → Fetch nearest hospitals (Maps API)
+
+Include disclaimer.
+
+⸻
+
+8️⃣ PERFORMANCE REQUIREMENTS
+	•	Preload emergency medicines
+	•	Cache user location
+	•	Lazy-load maps
+	•	Prevent double booking
+	•	Ensure transactional stock updates
+
+⸻
+
+9️⃣ STATUS ENUMS
+
+Emergency Status:
+	•	PENDING
+	•	ACCEPTED
+	•	PICKED_UP
+	•	DELIVERED
+	•	CANCELLED
+
+Reservation Status:
+	•	RESERVED
+	•	CONFIRMED
+	•	EXPIRED
+	•	CANCELLED
+
+Pharmacy Status:
+	•	PENDING
+	•	APPROVED
+	•	REJECTED
+
+⸻
+
+Generate structured backend models, API endpoints, and clean modular frontend components.
+Keep UI simple, mobile-friendly, and optimized for emergency speed.

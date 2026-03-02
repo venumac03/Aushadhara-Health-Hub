@@ -1,0 +1,149 @@
+Build a full-stack web application called “Aushadhara”, an emergency medicine support system.
+
+This is a structured hackathon MVP and must be modular, role-based, scalable, and cleanly organized.
+
+The system must include four user roles:
+	•	USER
+	•	PHARMACIST
+	•	DELIVERY
+	•	ADMIN
+
+Implement proper role-based authentication and access control. After login, redirect users based on role. Restrict access strictly so that users cannot access dashboards of other roles.
+
+Create structured database models with proper relationships and status enums for:
+	•	User (with role field)
+	•	Pharmacy
+	•	Medicine
+	•	Reservation
+	•	EmergencyRequest
+	•	Order
+	•	Reminder
+
+Use enum-style status values instead of raw strings.
+
+Pharmacy module requirements:
+
+During pharmacist signup, collect store details including store name, owner name, drug license number, GST number, uploaded license and GST documents, address, and GPS coordinates.
+
+Set pharmacy account status to PENDING by default. Only allow dashboard access if account_status is APPROVED.
+
+Pharmacist dashboard must include:
+	•	Store open/close toggle
+	•	Inventory CRUD (add, edit, delete medicines)
+	•	Salt composition field
+	•	Availability status
+	•	is_emergency_item flag
+	•	Stock locking logic
+
+Implement a 30-minute reservation system:
+
+When a user reserves a medicine:
+	•	Deduct reserved quantity from available stock
+	•	Create reservation with reserved_at and expires_at (reserved_at + 30 minutes)
+	•	Status = RESERVED
+	•	If expired, restore stock
+	•	Only active reservations reduce stock
+
+Emergency handling for pharmacists:
+	•	View PENDING emergency requests
+	•	Confirm or Decline
+	•	On confirm, lock stock and change status to ACCEPTED
+
+Add monthly sales analytics:
+	•	Total orders this month
+	•	Total revenue
+	•	Total units sold
+	•	Top selling medicine
+
+Payment mode must be Cash on Delivery (COD) only.
+
+User module requirements:
+
+Dashboard must be fast and mobile-friendly.
+
+Include:
+	•	Location-based medicine search
+	•	Camera OCR search (extract text and auto-trigger search)
+	•	30-minute reservation with countdown
+	•	Order tracking
+	•	Cash on Delivery only
+
+Permission handling:
+	•	Request location permission for search and emergency
+	•	Request camera permission only when camera icon is clicked
+	•	Request notification permission only when user enables reminders
+
+Emergency Mode:
+
+Add a large floating red emergency button.
+
+When clicked:
+	•	Open full-screen dark theme overlay
+	•	Large fonts, high contrast
+	•	No heavy animations
+	•	Show only medicines where is_emergency_item = True
+	•	Fixed emergency quantity (no editing)
+	•	Two options: Order at Doorstep or Get Medicines Now
+	•	Single confirmation fast checkout
+
+Reminder system:
+
+Allow user to:
+	•	Add medicine
+	•	Enter dosage per intake
+	•	Enter frequency per day
+	•	Enter duration
+	•	Enter total quantity purchased
+
+Calculate finish_date as:
+total_days = quantity / (dosage × frequency)
+
+Send refill alert 2–3 days before finish.
+
+Delivery module requirements:
+	•	Online/Offline toggle
+	•	Fetch nearby emergency requests with status PENDING
+	•	Accept request (only one delivery partner can accept)
+	•	Update status flow:
+PENDING → ACCEPTED → PICKED_UP → DELIVERED → CANCELLED
+
+Navigation buttons must open Google Maps using:
+https://www.google.com/maps/dir/?api=1&destination=LAT,LNG
+
+Admin module requirements:
+	•	Approve or reject pharmacies
+	•	Approve or reject delivery partners
+	•	Monitor emergency requests
+	•	Show dashboard summary cards
+
+Chatbot module:
+
+Automatically classify severity as:
+MILD, MODERATE, SEVERE
+
+MILD → show general advice and suggest nearby pharmacy
+MODERATE → fetch nearest clinics using Maps API
+SEVERE → fetch nearest hospitals using Maps API
+
+Include disclaimer that chatbot does not provide medical diagnosis.
+
+Performance requirements:
+	•	Preload emergency medicines
+	•	Cache user location
+	•	Lazy-load maps
+	•	Prevent double booking
+	•	Use transactional stock updates
+	•	Keep UI simple and mobile-first
+
+Use proper status enums:
+
+Emergency Status:
+PENDING, ACCEPTED, PICKED_UP, DELIVERED, CANCELLED
+
+Reservation Status:
+RESERVED, CONFIRMED, EXPIRED, CANCELLED
+
+Pharmacy Status:
+PENDING, APPROVED, REJECTED
+
+Generate clean modular backend structure, REST APIs, and organized frontend components. Keep the architecture scalable and easy to extend.
