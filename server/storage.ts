@@ -1,38 +1,281 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import {
+  pharmacies,
+  medicines,
+  reservations,
+  emergencyRequests,
+  orders,
+  reminders,
+  deliveryPartners,
+  type InsertPharmacy,
+  type InsertMedicine,
+  type InsertReservation,
+  type InsertEmergencyRequest,
+  type InsertReminder,
+  type InsertDeliveryPartner,
+  type Pharmacy,
+  type Medicine,
+  type Reservation,
+  type EmergencyRequest,
+  type Order,
+  type Reminder,
+  type DeliveryPartner
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, and, gt } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  // Pharmacy
+  getPharmacies(): Promise<Pharmacy[]>;
+  getPharmacy(id: number): Promise<Pharmacy | undefined>;
+  getPharmacyByUserId(userId: string): Promise<Pharmacy | undefined>;
+  createPharmacy(userId: string, pharmacy: InsertPharmacy): Promise<Pharmacy>;
+  updatePharmacyStatus(id: number, status: "PENDING" | "APPROVED" | "REJECTED"): Promise<Pharmacy>;
+  updatePharmacyOpenStatus(id: number, isOpen: boolean): Promise<Pharmacy>;
+
+  // Delivery Partner
+  getDeliveryPartners(): Promise<DeliveryPartner[]>;
+  getDeliveryPartner(id: number): Promise<DeliveryPartner | undefined>;
+  getDeliveryPartnerByUserId(userId: string): Promise<DeliveryPartner | undefined>;
+  createDeliveryPartner(userId: string, partner: InsertDeliveryPartner): Promise<DeliveryPartner>;
+  updateDeliveryPartnerStatus(id: number, status: "PENDING" | "APPROVED" | "REJECTED"): Promise<DeliveryPartner>;
+  updateDeliveryPartnerOnlineStatus(id: number, isOnline: boolean, lat?: number, lng?: number): Promise<DeliveryPartner>;
+
+  // Medicine
+  getMedicines(pharmacyId?: number, isEmergency?: boolean, query?: string): Promise<Medicine[]>;
+  getMedicine(id: number): Promise<Medicine | undefined>;
+  createMedicine(medicine: InsertMedicine): Promise<Medicine>;
+  updateMedicine(id: number, updates: Partial<InsertMedicine>): Promise<Medicine>;
+  deleteMedicine(id: number): Promise<void>;
+
+  // Reservation
+  getReservationsByUserId(userId: string): Promise<Reservation[]>;
+  getReservationsByPharmacyId(pharmacyId: number): Promise<Reservation[]>;
+  createReservation(userId: string, reservation: InsertReservation): Promise<Reservation>;
+  updateReservationStatus(id: number, status: "RESERVED" | "CONFIRMED" | "EXPIRED" | "CANCELLED"): Promise<Reservation>;
+  
+  // Emergency Request
+  getEmergencyRequests(status?: "PENDING" | "ACCEPTED" | "PICKED_UP" | "DELIVERED" | "CANCELLED"): Promise<EmergencyRequest[]>;
+  getEmergencyRequestsByUserId(userId: string): Promise<EmergencyRequest[]>;
+  getEmergencyRequestsByPharmacyId(pharmacyId: number): Promise<EmergencyRequest[]>;
+  getEmergencyRequestsByDeliveryPartnerId(deliveryPartnerId: number): Promise<EmergencyRequest[]>;
+  createEmergencyRequest(userId: string, request: InsertEmergencyRequest): Promise<EmergencyRequest>;
+  updateEmergencyRequestStatus(id: number, status: "PENDING" | "ACCEPTED" | "PICKED_UP" | "DELIVERED" | "CANCELLED", deliveryPartnerId?: number): Promise<EmergencyRequest>;
+
+  // Reminder
+  getRemindersByUserId(userId: string): Promise<Reminder[]>;
+  createReminder(userId: string, reminder: InsertReminder): Promise<Reminder>;
+  deleteReminder(id: number): Promise<void>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  // --- Pharmacy ---
+  async getPharmacies(): Promise<Pharmacy[]> {
+    return await db.select().from(pharmacies);
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getPharmacy(id: number): Promise<Pharmacy | undefined> {
+    const [pharmacy] = await db.select().from(pharmacies).where(eq(pharmacies.id, id));
+    return pharmacy;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async getPharmacyByUserId(userId: string): Promise<Pharmacy | undefined> {
+    const [pharmacy] = await db.select().from(pharmacies).where(eq(pharmacies.userId, userId));
+    return pharmacy;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async createPharmacy(userId: string, pharmacy: InsertPharmacy): Promise<Pharmacy> {
+    const [newPharmacy] = await db.insert(pharmacies).values({ ...pharmacy, userId }).returning();
+    return newPharmacy;
+  }
+
+  async updatePharmacyStatus(id: number, status: "PENDING" | "APPROVED" | "REJECTED"): Promise<Pharmacy> {
+    const [updated] = await db.update(pharmacies).set({ status }).where(eq(pharmacies.id, id)).returning();
+    return updated;
+  }
+
+  async updatePharmacyOpenStatus(id: number, isOpen: boolean): Promise<Pharmacy> {
+    const [updated] = await db.update(pharmacies).set({ isOpen }).where(eq(pharmacies.id, id)).returning();
+    return updated;
+  }
+
+  // --- Delivery Partner ---
+  async getDeliveryPartners(): Promise<DeliveryPartner[]> {
+    return await db.select().from(deliveryPartners);
+  }
+
+  async getDeliveryPartner(id: number): Promise<DeliveryPartner | undefined> {
+    const [partner] = await db.select().from(deliveryPartners).where(eq(deliveryPartners.id, id));
+    return partner;
+  }
+
+  async getDeliveryPartnerByUserId(userId: string): Promise<DeliveryPartner | undefined> {
+    const [partner] = await db.select().from(deliveryPartners).where(eq(deliveryPartners.userId, userId));
+    return partner;
+  }
+
+  async createDeliveryPartner(userId: string, partner: InsertDeliveryPartner): Promise<DeliveryPartner> {
+    const [newPartner] = await db.insert(deliveryPartners).values({ ...partner, userId }).returning();
+    return newPartner;
+  }
+
+  async updateDeliveryPartnerStatus(id: number, status: "PENDING" | "APPROVED" | "REJECTED"): Promise<DeliveryPartner> {
+    const [updated] = await db.update(deliveryPartners).set({ status }).where(eq(deliveryPartners.id, id)).returning();
+    return updated;
+  }
+
+  async updateDeliveryPartnerOnlineStatus(id: number, isOnline: boolean, lat?: number, lng?: number): Promise<DeliveryPartner> {
+    const updateData: any = { isOnline };
+    if (lat !== undefined) updateData.lat = lat.toString();
+    if (lng !== undefined) updateData.lng = lng.toString();
+    
+    const [updated] = await db.update(deliveryPartners).set(updateData).where(eq(deliveryPartners.id, id)).returning();
+    return updated;
+  }
+
+  // --- Medicine ---
+  async getMedicines(pharmacyId?: number, isEmergency?: boolean, query?: string): Promise<Medicine[]> {
+    let conditions = [];
+    if (pharmacyId !== undefined) conditions.push(eq(medicines.pharmacyId, pharmacyId));
+    if (isEmergency !== undefined) conditions.push(eq(medicines.isEmergencyItem, isEmergency));
+    // Simple mock search, in a real app would use ILIKE or full text search
+    
+    let queryBuilder = db.select().from(medicines);
+    if (conditions.length > 0) {
+      if (conditions.length === 1) {
+        return await queryBuilder.where(conditions[0]);
+      } else {
+        return await queryBuilder.where(and(...conditions));
+      }
+    }
+    return await queryBuilder;
+  }
+
+  async getMedicine(id: number): Promise<Medicine | undefined> {
+    const [medicine] = await db.select().from(medicines).where(eq(medicines.id, id));
+    return medicine;
+  }
+
+  async createMedicine(medicine: InsertMedicine): Promise<Medicine> {
+    const [newMedicine] = await db.insert(medicines).values(medicine).returning();
+    return newMedicine;
+  }
+
+  async updateMedicine(id: number, updates: Partial<InsertMedicine>): Promise<Medicine> {
+    const [updated] = await db.update(medicines).set(updates).where(eq(medicines.id, id)).returning();
+    return updated;
+  }
+
+  async deleteMedicine(id: number): Promise<void> {
+    await db.delete(medicines).where(eq(medicines.id, id));
+  }
+
+  // --- Reservation ---
+  async getReservationsByUserId(userId: string): Promise<Reservation[]> {
+    return await db.select().from(reservations).where(eq(reservations.userId, userId));
+  }
+
+  async getReservationsByPharmacyId(pharmacyId: number): Promise<Reservation[]> {
+    return await db.select().from(reservations).where(eq(reservations.pharmacyId, pharmacyId));
+  }
+
+  async createReservation(userId: string, reservation: InsertReservation): Promise<Reservation> {
+    return await db.transaction(async (tx) => {
+      // 1. Get medicine to check stock
+      const [medicine] = await tx.select().from(medicines).where(eq(medicines.id, reservation.medicineId));
+      if (!medicine || medicine.stock < reservation.quantity) {
+        throw new Error("Insufficient stock");
+      }
+
+      // 2. Deduct stock
+      await tx.update(medicines)
+        .set({ stock: medicine.stock - reservation.quantity })
+        .where(eq(medicines.id, reservation.medicineId));
+
+      // 3. Create reservation (expires in 30 mins)
+      const expiresAt = new Date();
+      expiresAt.setMinutes(expiresAt.getMinutes() + 30);
+
+      const [newReservation] = await tx.insert(reservations)
+        .values({ ...reservation, userId, expiresAt })
+        .returning();
+
+      return newReservation;
+    });
+  }
+
+  async updateReservationStatus(id: number, status: "RESERVED" | "CONFIRMED" | "EXPIRED" | "CANCELLED"): Promise<Reservation> {
+    return await db.transaction(async (tx) => {
+      const [reservation] = await tx.select().from(reservations).where(eq(reservations.id, id));
+      if (!reservation) throw new Error("Reservation not found");
+
+      // If cancelling or expiring, restore stock
+      if ((status === "CANCELLED" || status === "EXPIRED") && reservation.status === "RESERVED") {
+        const [medicine] = await tx.select().from(medicines).where(eq(medicines.id, reservation.medicineId));
+        if (medicine) {
+          await tx.update(medicines)
+            .set({ stock: medicine.stock + reservation.quantity })
+            .where(eq(medicines.id, reservation.medicineId));
+        }
+      }
+
+      const [updated] = await tx.update(reservations).set({ status }).where(eq(reservations.id, id)).returning();
+      return updated;
+    });
+  }
+
+  // --- Emergency Request ---
+  async getEmergencyRequests(status?: "PENDING" | "ACCEPTED" | "PICKED_UP" | "DELIVERED" | "CANCELLED"): Promise<EmergencyRequest[]> {
+    if (status) {
+      return await db.select().from(emergencyRequests).where(eq(emergencyRequests.status, status));
+    }
+    return await db.select().from(emergencyRequests);
+  }
+
+  async getEmergencyRequestsByUserId(userId: string): Promise<EmergencyRequest[]> {
+    return await db.select().from(emergencyRequests).where(eq(emergencyRequests.userId, userId));
+  }
+
+  async getEmergencyRequestsByPharmacyId(pharmacyId: number): Promise<EmergencyRequest[]> {
+    return await db.select().from(emergencyRequests).where(eq(emergencyRequests.pharmacyId, pharmacyId));
+  }
+
+  async getEmergencyRequestsByDeliveryPartnerId(deliveryPartnerId: number): Promise<EmergencyRequest[]> {
+    return await db.select().from(emergencyRequests).where(eq(emergencyRequests.deliveryPartnerId, deliveryPartnerId));
+  }
+
+  async createEmergencyRequest(userId: string, request: InsertEmergencyRequest): Promise<EmergencyRequest> {
+    const [newRequest] = await db.insert(emergencyRequests).values({ ...request, userId }).returning();
+    return newRequest;
+  }
+
+  async updateEmergencyRequestStatus(id: number, status: "PENDING" | "ACCEPTED" | "PICKED_UP" | "DELIVERED" | "CANCELLED", deliveryPartnerId?: number): Promise<EmergencyRequest> {
+    const updateData: any = { status };
+    if (deliveryPartnerId !== undefined) {
+      updateData.deliveryPartnerId = deliveryPartnerId;
+    }
+    
+    const [updated] = await db.update(emergencyRequests).set(updateData).where(eq(emergencyRequests.id, id)).returning();
+    return updated;
+  }
+
+  // --- Reminder ---
+  async getRemindersByUserId(userId: string): Promise<Reminder[]> {
+    return await db.select().from(reminders).where(eq(reminders.userId, userId));
+  }
+
+  async createReminder(userId: string, reminder: InsertReminder): Promise<Reminder> {
+    // Calculate finish date
+    const totalDays = Math.ceil(reminder.totalQuantity / (reminder.dosage * reminder.frequency));
+    const finishDate = new Date();
+    finishDate.setDate(finishDate.getDate() + totalDays);
+
+    const [newReminder] = await db.insert(reminders).values({ ...reminder, userId, finishDate }).returning();
+    return newReminder;
+  }
+
+  async deleteReminder(id: number): Promise<void> {
+    await db.delete(reminders).where(eq(reminders.id, id));
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
