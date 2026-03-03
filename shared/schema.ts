@@ -107,22 +107,25 @@ export const orders = pgTable("orders", {
 });
 
 export const reminders = pgTable("reminders", {
-  id: serial("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => users.id),
-  medicineName: text("medicine_name").notNull(),
-  dosage: integer("dosage").notNull(),
-  frequency: integer("frequency").notNull(),
-  totalQuantity: integer("total_quantity").notNull(),
-  finishDate: timestamp("finish_date").notNull(),
-  createdAt: timestamp("created_at").defaultNow(),
-});
+    id: serial("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id),
+    medicineName: text("medicine_name").notNull(),
+    dosagePerIntake: integer("dosage_per_intake").notNull(),
+    frequencyPerDay: integer("frequency_per_day").notNull(),
+    totalQuantity: integer("total_quantity").notNull(),
+    startDate: timestamp("start_date").defaultNow().notNull(),
+    finishDate: timestamp("finish_date").notNull(),
+    refillAlertDate: timestamp("refill_alert_date").notNull(),
+    refillNotified: boolean("refill_notified").default(false).notNull(),
+    createdAt: timestamp("created_at").defaultNow(),
+  });
 
 // Zod Schemas
 export const insertPharmacySchema = createInsertSchema(pharmacies).omit({ id: true, createdAt: true, status: true, isOpen: true });
 export const insertMedicineSchema = createInsertSchema(medicines).omit({ id: true, createdAt: true });
 export const insertReservationSchema = createInsertSchema(reservations).omit({ id: true, status: true, reservedAt: true, expiresAt: true });
 export const insertEmergencyRequestSchema = createInsertSchema(emergencyRequests).omit({ id: true, status: true, createdAt: true, deliveryPartnerId: true });
-export const insertReminderSchema = createInsertSchema(reminders).omit({ id: true, createdAt: true, finishDate: true });
+export const insertReminderSchema = createInsertSchema(reminders).omit({ id: true, createdAt: true, finishDate: true, refillAlertDate: true, refillNotified: true });
 export const insertDeliveryPartnerSchema = createInsertSchema(deliveryPartners).omit({ id: true, status: true, isOnline: true, createdAt: true, lat: true, lng: true });
 
 export { conversations, messages, insertConversationSchema, insertMessageSchema, type Conversation, type InsertConversation, type Message, type InsertMessage } from "./models/chat";

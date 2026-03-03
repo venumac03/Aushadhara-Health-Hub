@@ -238,7 +238,9 @@ export async function registerRoutes(
 
   app.post(api.reminders.create.path, async (req, res) => {
     try {
-      const input = api.reminders.create.input.parse(req.body);
+      // Manually add startDate to match updated schema if not provided
+      const body = { ...req.body, startDate: req.body.startDate ? new Date(req.body.startDate) : new Date() };
+      const input = api.reminders.create.input.parse(body);
       const user = req.user as any;
       if (!user) return res.status(401).json({ message: "Unauthorized" });
       const reminder = await storage.createReminder(user.id, input);

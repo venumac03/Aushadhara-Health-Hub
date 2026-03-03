@@ -265,12 +265,64 @@ export class DatabaseStorage implements IStorage {
 
   async createReminder(userId: string, reminder: InsertReminder): Promise<Reminder> {
     // Calculate finish date
-    const totalDays = Math.ceil(reminder.totalQuantity / (reminder.dosage * reminder.frequency));
-    const finishDate = new Date();
+    const dailyUsage = reminder.dosagePerIntake * reminder.frequencyPerDay;
+    const totalDays = Math.ceil(reminder.totalQuantity / dailyUsage);
+    
+    const startDate = reminder.startDate || new Date();
+    const finishDate = new Date(startDate);
     finishDate.setDate(finishDate.getDate() + totalDays);
 
-    const [newReminder] = await db.insert(reminders).values({ ...reminder, userId, finishDate }).returning();
+    const refillAlertDate = new Date(finishDate);
+    // 3 days before finish
+    refillAlertDate.setDate(refillAlertDate.getDate() - 3);
+
+    // Test mode: if env var set, trigger 1 min before finish
+    if (process.env.REFILL_TEST_MODE === "true") {
+      const testAlertDate = new Date(finishDate);
+      testAlertDate.setMinutes(testAlertDate.getMinutes() - 1);
+      
+      const [newReminder] = await db.insert(reminders).values({ 
+        ...reminder, 
+        userId, 
+        startDate,
+        finishDate, 
+        refillAlertDate: testAlertDate,
+        refillNotified: false
+      }).returning();
+      return newReminder;
+    }
+
+    const [newReminder] = await db.insert(reminders).values({ 
+      ...reminder, 
+      userId, 
+      startDate,
+      finishDate, 
+      refillAlertDate,
+      refillNotified: false
+    }).returning();
     return newReminder;
+  }
+
+  async getPendingRefillReminders(): Promise<Reminder[]> {
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    
+    // Fetch all reminders where refillNotified is false
+    const allReminders = await db.select().from(reminders).where(eq(reminders.refillNotified, false));
+    
+    // Filter in-memory for safer date comparison as requested (normalize to YYYY-MM-DD)
+    return allReminders.filter(r => {
+      const alertDate = new Date(r.refillAlertDate);
+      
+      const alertYMD = alertDate.toISOString().split('T')[0];
+      const todayYMD = today.toISOString().split('T')[0];
+      
+      return alertYMD <= todayYMD;
+    });
+  }
+
+  async markRefillNotified(id: number): Promise<void> {
+    await db.update(reminders).set({ refillNotified: true }).where(eq(reminders.id, id));
   }
 
   async deleteReminder(id: number): Promise<void> {

@@ -1,0 +1,75 @@
+Fix and properly implement the “Medicine Refill Alert” logic in the Aushadhara backend.
+
+Problem:
+The daily reminder may be working, but the refill alert (2–3 days before medicine finishes) is not triggering correctly.
+
+Requirements:
+	1.	Ensure Reminder model contains the following fields:
+
+	•	id
+	•	user_id
+	•	medicine_name
+	•	dosage_per_intake (number)
+	•	frequency_per_day (number)
+	•	total_quantity (number)
+	•	start_date (Date)
+	•	finish_date (Date)
+	•	refill_alert_date (Date)
+	•	refill_notified (boolean, default false)
+
+	2.	When a reminder is created:
+
+Calculate finish_date using:
+
+daily_usage = dosage_per_intake × frequency_per_day
+total_days = total_quantity / daily_usage
+
+If total_days is not an integer, round up using Math.ceil.
+
+finish_date = start_date + total_days
+refill_alert_date = finish_date - 3 days
+
+Store both finish_date and refill_alert_date in database.
+	3.	Implement a background scheduler using node-cron that runs once per day.
+
+Example schedule:
+“0 0 * * *” (runs daily at midnight)
+	4.	Scheduler logic:
+
+	•	Get today’s date (without time portion).
+	•	Find reminders where:
+refill_alert_date <= today
+AND refill_notified = false
+	•	For each matching reminder:
+	•	Send notification to user
+	•	Update refill_notified = true
+
+	5.	Prevent duplicate alerts:
+
+Ensure once refill_notified is set to true, it is not triggered again.
+	6.	Use safe date comparison:
+
+Do NOT compare full Date objects with time.
+Normalize both dates to YYYY-MM-DD before comparing.
+	7.	Add proper error handling and console logs for debugging:
+
+	•	Log number of reminders checked
+	•	Log when notification is sent
+	•	Log if no reminders matched
+
+	8.	Add a temporary test mode:
+
+Allow configuration to trigger refill alert 1 minute before finish_date for testing purposes.
+	9.	Ensure logic works correctly across timezones.
+
+Use UTC normalization when calculating finish_date and refill_alert_date.
+	10.	After implementation:
+
+	•	Test with sample reminder:
+dosage = 1
+frequency = 2
+quantity = 10
+	•	Confirm refill alert triggers correctly.
+
+Do not modify unrelated modules.
+Only fix and stabilize the reminder refill alert system.
