@@ -3,9 +3,10 @@ import {
   medicines,
   reservations,
   emergencyRequests,
-  orders,
   reminders,
   deliveryPartners,
+  orders,
+  orderItems,
   type InsertPharmacy,
   type InsertMedicine,
   type InsertReservation,
@@ -16,12 +17,12 @@ import {
   type Medicine,
   type Reservation,
   type EmergencyRequest,
-  type Order,
   type Reminder,
-  type DeliveryPartner
+  type DeliveryPartner,
+  type Order,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, gt } from "drizzle-orm";
+import { eq, and, ilike, or, desc } from "drizzle-orm";
 
 export interface IStorage {
   // Pharmacy
@@ -65,6 +66,24 @@ export interface IStorage {
   getRemindersByUserId(userId: string): Promise<Reminder[]>;
   createReminder(userId: string, reminder: InsertReminder): Promise<Reminder>;
   deleteReminder(id: number): Promise<void>;
+  getPendingRefillReminders(): Promise<Reminder[]>;
+  markRefillNotified(id: number): Promise<void>;
+
+  // Orders
+  createOrder(
+    userId: string,
+    payload: {
+      pharmacyId: number;
+      deliveryAddress: string;
+      userLat?: string;
+      userLng?: string;
+      items: Array<{ medicineId: number; quantity: number }>;
+    },
+  ): Promise<Order>;
+  updateOrder(
+    id: number,
+    updates: Partial<Pick<Order, "orderStatus" | "deliveryPartnerId" | "paymentStatus">>,
+  ): Promise<Order>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -114,7 +133,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createDeliveryPartner(userId: string, partner: InsertDeliveryPartner): Promise<DeliveryPartner> {
-    const [newPartner] = await db.insert(deliveryPartners).values({ ...partner, userId }).returning();
+    const [newPartner] = await db
+      .insert(deliveryPartners)
+      .values({
+        ...partner,
+        userId,
+        status: "PENDING",
+      })
+      .returning();
     return newPartner;
   }
 
@@ -134,10 +160,19 @@ export class DatabaseStorage implements IStorage {
 
   // --- Medicine ---
   async getMedicines(pharmacyId?: number, isEmergency?: boolean, query?: string): Promise<Medicine[]> {
-    let conditions = [];
+    const conditions = [];
     if (pharmacyId !== undefined) conditions.push(eq(medicines.pharmacyId, pharmacyId));
     if (isEmergency !== undefined) conditions.push(eq(medicines.isEmergencyItem, isEmergency));
-    // Simple mock search, in a real app would use ILIKE or full text search
+    if (query && query.trim().length > 0) {
+      const searchTerm = `%${query.trim()}%`;
+      conditions.push(
+        or(
+          ilike(medicines.name, searchTerm),
+          ilike(medicines.saltComposition, searchTerm),
+          ilike(medicines.category, searchTerm),
+        )!,
+      );
+    }
     
     let queryBuilder = db.select().from(medicines);
     if (conditions.length > 0) {
@@ -327,6 +362,79 @@ export class DatabaseStorage implements IStorage {
 
   async deleteReminder(id: number): Promise<void> {
     await db.delete(reminders).where(eq(reminders.id, id));
+  }
+
+  // --- Orders ---
+  async createOrder(
+    userId: string,
+    payload: {
+      pharmacyId: number;
+      deliveryAddress: string;
+      userLat?: string;
+      userLng?: string;
+      items: Array<{ medicineId: number; quantity: number }>;
+    },
+  ): Promise<Order> {
+    return await db.transaction(async (tx) => {
+      const medicineIds = payload.items.map((i) => i.medicineId);
+      const medicineRows = await tx.select().from(medicines).where(or(...medicineIds.map((id) => eq(medicines.id, id)))!);
+      const medById = new Map(medicineRows.map((m) => [m.id, m]));
+
+      let totalAmount = 0;
+      for (const item of payload.items) {
+        const med = medById.get(item.medicineId);
+        if (!med) throw new Error(`Medicine ${item.medicineId} not found`);
+        if (med.pharmacyId !== payload.pharmacyId) throw new Error("All medicines must belong to same pharmacy");
+        if (med.stock < item.quantity) throw new Error(`Insufficient stock for ${med.name}`);
+        totalAmount += Number(med.price) * item.quantity;
+      }
+
+      const [newOrder] = await tx
+        .insert(orders)
+        .values({
+          userId,
+          pharmacyId: payload.pharmacyId,
+          totalAmount: totalAmount.toFixed(2),
+          deliveryAddress: payload.deliveryAddress,
+          userLat: payload.userLat,
+          userLng: payload.userLng,
+          paymentStatus: "PENDING",
+          orderStatus: "PLACED",
+        })
+        .returning();
+
+      const itemRows = payload.items.map((item) => {
+        const med = medById.get(item.medicineId)!;
+        return {
+          orderId: newOrder.id,
+          medicineId: med.id,
+          medicineName: med.name,
+          quantity: item.quantity,
+          unitPrice: String(med.price),
+        };
+      });
+
+      await tx.insert(orderItems).values(itemRows);
+
+      for (const item of payload.items) {
+        const med = medById.get(item.medicineId)!;
+        await tx
+          .update(medicines)
+          .set({ stock: med.stock - item.quantity })
+          .where(eq(medicines.id, med.id));
+      }
+
+      return newOrder;
+    });
+  }
+
+  async updateOrder(
+    id: number,
+    updates: Partial<Pick<Order, "orderStatus" | "deliveryPartnerId" | "paymentStatus">>,
+  ): Promise<Order> {
+    const [updated] = await db.update(orders).set(updates).where(eq(orders.id, id)).returning();
+    if (!updated) throw new Error("Order not found");
+    return updated;
   }
 }
 

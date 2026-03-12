@@ -1,10 +1,9 @@
-import type { Express, Request, Response } from "express";
+import type { Express, NextFunction, Request, Response } from "express";
 import OpenAI from "openai";
 import { chatStorage } from "./storage";
 
 const openai = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+  apiKey: process.env.OPENAI_API_KEY,
 });
 
 export function registerChatRoutes(app: Express): void {
@@ -22,7 +21,7 @@ export function registerChatRoutes(app: Express): void {
   // Get single conversation with messages
   app.get("/api/conversations/:id", async (req: Request, res: Response) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = Number(String(req.params.id));
       const conversation = await chatStorage.getConversation(id);
       if (!conversation) {
         return res.status(404).json({ error: "Conversation not found" });
@@ -50,7 +49,7 @@ export function registerChatRoutes(app: Express): void {
   // Delete conversation
   app.delete("/api/conversations/:id", async (req: Request, res: Response) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = Number(String(req.params.id));
       await chatStorage.deleteConversation(id);
       res.status(204).send();
     } catch (error) {
@@ -60,13 +59,35 @@ export function registerChatRoutes(app: Express): void {
   });
 
   // Send message and get AI response (streaming)
-  app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
+  app.post("/api/conversations/:id/messages", async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const conversationId = parseInt(req.params.id);
+      const conversationId = Number(String(req.params.id));
       const { content } = req.body;
 
+      // Let the audio integration route handle audio payloads on the same path.
+      if (typeof req.body?.audio === "string") {
+        return next();
+      }
+
+      if (!Number.isInteger(conversationId) || conversationId <= 0) {
+        return res.status(400).json({ error: "Invalid conversation id" });
+      }
+
+      if (typeof content !== "string" || content.trim().length === 0) {
+        return res.status(400).json({ error: "Message content is required" });
+      }
+
+      if (!process.env.OPENAI_API_KEY) {
+        return res.status(503).json({ error: "OPENAI_API_KEY is not configured" });
+      }
+
+      const conversation = await chatStorage.getConversation(conversationId);
+      if (!conversation) {
+        return res.status(404).json({ error: "Conversation not found" });
+      }
+
       // Save user message
-      await chatStorage.createMessage(conversationId, "user", content);
+      await chatStorage.createMessage(conversationId, "user", content.trim());
 
       // Get conversation history for context
       const messages = await chatStorage.getMessagesByConversation(conversationId);
@@ -105,14 +126,24 @@ export function registerChatRoutes(app: Express): void {
       res.end();
     } catch (error) {
       console.error("Error sending message:", error);
+      const status =
+        typeof (error as { status?: unknown })?.status === "number"
+          ? ((error as { status: number }).status >= 400
+              ? (error as { status: number }).status
+              : 500)
+          : 500;
+      const message =
+        typeof (error as { message?: unknown })?.message === "string"
+          ? (error as { message: string }).message
+          : "Failed to send message";
+
       // Check if headers already sent (SSE streaming started)
       if (res.headersSent) {
-        res.write(`data: ${JSON.stringify({ error: "Failed to send message" })}\n\n`);
+        res.write(`data: ${JSON.stringify({ error: message })}\n\n`);
         res.end();
       } else {
-        res.status(500).json({ error: "Failed to send message" });
+        res.status(status).json({ error: message });
       }
     }
   });
 }
-

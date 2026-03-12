@@ -9,8 +9,8 @@ export function useMedicines(params?: { query?: string; pharmacyId?: number; isE
     queryFn: async () => {
       const searchParams = new URLSearchParams();
       if (params?.query) searchParams.set("query", params.query);
-      if (params?.pharmacyId) searchParams.set("pharmacyId", params.pharmacyId.toString());
-      if (params?.isEmergency) searchParams.set("isEmergency", params.isEmergency.toString());
+      if (params?.pharmacyId !== undefined) searchParams.set("pharmacyId", params.pharmacyId.toString());
+      if (params?.isEmergency !== undefined) searchParams.set("isEmergency", params.isEmergency.toString());
       
       const url = `${api.medicines.list.path}?${searchParams.toString()}`;
       const res = await apiRequest("GET", url);
@@ -28,6 +28,49 @@ export function useCreateMedicine() {
       return api.medicines.create.responses[201].parse(await res.json());
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.medicines.list.path] }),
+  });
+}
+
+export function useNearbyMedicineSearch(params?: {
+  q: string;
+  lat?: number;
+  lng?: number;
+  emergency?: boolean;
+}) {
+  return useQuery({
+    queryKey: [api.medicines.nearbySearch.path, params],
+    enabled: !!params?.q?.trim(),
+    queryFn: async () => {
+      const searchParams = new URLSearchParams();
+      searchParams.set("q", params!.q.trim());
+      if (params?.lat !== undefined) searchParams.set("lat", params.lat.toString());
+      if (params?.lng !== undefined) searchParams.set("lng", params.lng.toString());
+      if (params?.emergency !== undefined) searchParams.set("emergency", params.emergency.toString());
+
+      const url = `${api.medicines.nearbySearch.path}?${searchParams.toString()}`;
+      const res = await apiRequest("GET", url);
+      return api.medicines.nearbySearch.responses[200].parse(await res.json());
+    },
+  });
+}
+
+export function useMedicineAvailabilityPrediction(params?: {
+  medicineId: number;
+  pharmacyId: number;
+  enabled?: boolean;
+}) {
+  return useQuery({
+    queryKey: [api.medicines.availabilityPrediction.path, params?.medicineId, params?.pharmacyId],
+    enabled: !!params?.medicineId && !!params?.pharmacyId && (params?.enabled ?? true),
+    staleTime: 1000 * 60 * 2,
+    queryFn: async () => {
+      const searchParams = new URLSearchParams({
+        medicineId: String(params!.medicineId),
+        pharmacyId: String(params!.pharmacyId),
+      });
+      const res = await apiRequest("GET", `${api.medicines.availabilityPrediction.path}?${searchParams.toString()}`);
+      return api.medicines.availabilityPrediction.responses[200].parse(await res.json());
+    },
   });
 }
 

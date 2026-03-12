@@ -3,9 +3,10 @@ import { api } from "@shared/routes";
 import { apiRequest } from "@/lib/queryClient";
 import type { InsertReminder } from "@shared/schema";
 
-export function useReminders() {
+export function useReminders(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [api.reminders.list.path],
+    enabled: options?.enabled ?? true,
     queryFn: async () => {
       const res = await apiRequest("GET", api.reminders.list.path);
       return api.reminders.list.responses[200].parse(await res.json());

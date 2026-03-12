@@ -3,9 +3,10 @@ import { api } from "@shared/routes";
 import { apiRequest } from "@/lib/queryClient";
 import type { InsertReservation } from "@shared/schema";
 
-export function useReservations() {
+export function useReservations(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [api.reservations.list.path],
+    enabled: options?.enabled ?? true,
     queryFn: async () => {
       const res = await apiRequest("GET", api.reservations.list.path);
       return api.reservations.list.responses[200].parse(await res.json());
@@ -22,5 +23,27 @@ export function useCreateReservation() {
       return api.reservations.create.responses[201].parse(await res.json());
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.reservations.list.path] }),
+  });
+}
+
+export function useReservationHistory(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: [api.reservations.history.path],
+    enabled: options?.enabled ?? true,
+    queryFn: async () => {
+      const res = await apiRequest("GET", api.reservations.history.path);
+      return api.reservations.history.responses[200].parse(await res.json());
+    },
+  });
+}
+
+export function usePharmacyReservationHistory(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: [api.reservations.pharmacyHistory.path],
+    enabled: options?.enabled ?? true,
+    queryFn: async () => {
+      const res = await apiRequest("GET", api.reservations.pharmacyHistory.path);
+      return api.reservations.pharmacyHistory.responses[200].parse(await res.json());
+    },
   });
 }
